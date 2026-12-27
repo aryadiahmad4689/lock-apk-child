@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">KidTouchLock</string>
-    <string name="app_subtitle">Kunci layar sentuh saat anak menonton YouTube</string>
+    <string name="app_subtitle">Kunci layar penuh saat anak menonton YouTube &amp; YouTube Kids</string>
 
     <string name="status_inactive">Tidak Aktif</string>
     <string name="status_standby">Siaga — Siap Mengunci Layar</string>
@@ -9,14 +9,19 @@
 
     <string name="section_permissions">1. Izin yang Diperlukan</string>
     <string name="perm_overlay_title">Tampilkan di atas aplikasi lain</string>
-    <string name="perm_overlay_desc">Wajib agar layar YouTube bisa dikunci dari sentuhan anak.</string>
+    <string name="perm_overlay_desc">Wajib untuk tombol gembok mengambang dan pengunci sentuhan.</string>
+    <string name="perm_accessibility_title">Aksesibilitas (Anti-Home &amp; Anti-Swipe)</string>
+    <string name="perm_accessibility_desc">Sangat disarankan! Otomatis menutup tarik notifikasi, memblokir Back/Recents, dan mengembalikan ke YouTube jika anak menekan Home.</string>
+    <string name="perm_accessibility_restricted_hint">Android 13+: Jika menu Aksesibilitas berwarna abu-abu/dibatasi, tekan \"Info Aplikasi\" di bawah → ketuk titik tiga (⋮) di pojok kanan atas → pilih \"Izinkan setelan terbatas\".</string>
     <string name="perm_notif_title">Izin Notifikasi</string>
-    <string name="perm_notif_desc">Untuk tombol cepat Kunci / Buka Kunci di panel notifikasi.</string>
+    <string name="perm_notif_desc">Untuk tombol cepat Kunci Layar di panel notifikasi.</string>
     <string name="perm_granted">Sudah Aktif</string>
     <string name="perm_missing">Belum Aktif</string>
     <string name="btn_grant">Izinkan</string>
+    <string name="btn_app_info">Info Aplikasi (Android 13+)</string>
 
-    <string name="btn_open_youtube">Buka YouTube &amp; Siapkan Kunci</string>
+    <string name="btn_open_youtube">Buka YouTube</string>
+    <string name="btn_open_youtube_kids">YouTube Kids</string>
     <string name="btn_start_standby">Aktifkan Mode Siaga</string>
     <string name="btn_stop_service">Matikan Layanan Kunci</string>
     <string name="btn_unlock_now">Buka Kunci Sekarang</string>
@@ -26,15 +31,22 @@
     <string name="setting_floating_desc">Tampilkan ikon gembok kecil yang bisa digeser di atas YouTube.</string>
     <string name="setting_keep_screen_title">Layar Tetap Menyala</string>
     <string name="setting_keep_screen_desc">Cegah layar mati otomatis saat mode kunci aktif.</string>
-    <string name="setting_notif_unlock_title">Buka Kunci Lewat Notifikasi</string>
-    <string name="setting_notif_unlock_desc">Tombol cadangan di notifikasi untuk membuka kunci.</string>
+    <string name="setting_block_shade_title">Blokir Tarik Notifikasi</string>
+    <string name="setting_block_shade_desc">Otomatis menutup panel notifikasi jika ditarik anak (butuh izin Aksesibilitas).</string>
+    <string name="setting_lock_volume_title">Kunci Tombol Volume</string>
+    <string name="setting_lock_volume_desc">Cegah anak membesarkan atau mengecilkan suara video.</string>
+    <string name="setting_notif_unlock_title">Izinkan Buka Lewat Notifikasi</string>
+    <string name="setting_notif_unlock_desc">Matikan ini agar anak tidak bisa tarik notifikasi untuk membuka kunci.</string>
     <string name="setting_hold_duration">Durasi Tahan untuk Buka Kunci</string>
     <string name="duration_2s">2 detik</string>
     <string name="duration_3s">3 detik</string>
     <string name="duration_5s">5 detik</string>
 
     <string name="section_guide">Cara Pakai</string>
-    <string name="guide_body">1. Aktifkan izin Overlay (dan Notifikasi).\n2. Tekan \"Buka YouTube &amp; Siapkan Kunci\".\n3. Putar video untuk anak, lalu ketuk ikon gembok mengambang (atau tombol Kunci di notifikasi / Quick Settings).\n4. Untuk membuka kunci: sentuh layar agar ikon gembok di pojok kanan atas muncul, lalu TAHAN terus selama durasi yang dipilih.\n\nTips ekstra: Aktifkan fitur \"Sematkan Aplikasi / App Pinning\" di Pengaturan HP agar anak tidak bisa menekan tombol Home atau Back.</string>
+    <string name="guide_body">1. Aktifkan izin Overlay DAN Aksesibilitas (Anti-Home &amp; Anti-Swipe).\n2. Tekan \"Buka YouTube\" atau \"YouTube Kids\".\n3. Putar video untuk anak, lalu ketuk ikon gembok mengambang di layar.\n4. Layar masuk mode penuh: tombol Back/Home/Notifikasi disembunyikan dan semua sentuhan/swipe diblokir. Jika anak tetap berhasil menekan Home, aplikasi otomatis kembali ke YouTube.\n5. Untuk membuka kunci: sentuh layar agar ikon gembok di pojok kanan atas muncul, lalu TAHAN terus selama durasi yang dipilih.</string>
+
+    <string name="accessibility_service_label">KidTouchLock (Anti-Home &amp; Swipe)</string>
+    <string name="accessibility_service_desc">Mengunci sentuhan layar penuh, menutup panel notifikasi yang ditarik anak, dan menjaga YouTube / YouTube Kids tetap di depan saat mode kunci aktif.</string>
 
     <string name="hold_to_unlock_short">Tahan %1$dd</string>
     <string name="action_lock_screen">Kunci Layar</string>
@@ -53,5 +65,5 @@
     <string name="tile_subtitle_locked">Terkunci</string>
 
     <string name="toast_need_overlay_permission">Aktifkan izin \"Tampilkan di atas aplikasi lain\" terlebih dahulu.</string>
-    <string name="toast_youtube_not_found">Aplikasi YouTube tidak ditemukan. Layanan tetap aktif dan siap dipakai di aplikasi video mana pun.</string>
+    <string name="toast_app_not_found">Aplikasi %1$s tidak terpasang di HP ini. Layanan tetap aktif dan siap dipakai di aplikasi video mana pun.</string>
 </resources>

@@ -27,6 +27,7 @@ class TouchLockService : Service() {
     private lateinit var prefs: LockPreferences
 
     private var lockOverlayView: LockOverlayView? = null
+    private var lockOverlayAttachedViaAccessibility = false
     private var floatingTriggerView: FloatingTriggerView? = null
     private var isLocked = false
 
@@ -46,7 +47,9 @@ class TouchLockService : Service() {
             return START_NOT_STICKY
         }
 
-        if (!Settings.canDrawOverlays(this)) {
+        val hasOverlay = Settings.canDrawOverlays(this)
+        val hasAccessibility = KidLockAccessibilityService.instance != null
+        if (!hasOverlay && !hasAccessibility) {
             Toast.makeText(this, R.string.toast_need_overlay_permission, Toast.LENGTH_LONG).show()
             stopServiceCleanly()
             return START_NOT_STICKY
@@ -70,7 +73,6 @@ class TouchLockService : Service() {
             }
             ACTION_REFRESH_SETTINGS -> {
                 if (isLocked) {
-                    // Re-apply overlay flags (e.g., keepScreenOn or hold duration)
                     removeLockOverlay()
                     showLockOverlay()
                 } else {
@@ -89,6 +91,7 @@ class TouchLockService : Service() {
         removeLockOverlay()
         removeFloatingTrigger()
         isLocked = false
+        KidLockAccessibilityService.lockedAppPackage = null
         LockStateManager.update(serviceRunning = false, screenLocked = false)
         LockTileService.requestTileSync(this)
         super.onDestroy()
@@ -97,6 +100,11 @@ class TouchLockService : Service() {
     private fun lockScreen() {
         if (isLocked) return
         removeFloatingTrigger()
+
+        // Snapshot whichever video app (YouTube / YouTube Kids / etc.) is currently in front
+        KidLockAccessibilityService.lockedAppPackage =
+            KidLockAccessibilityService.lastUserAppPackage ?: prefs.lastLaunchedPackage
+
         showLockOverlay()
         isLocked = true
         vibrateBrief(35L)
@@ -107,6 +115,7 @@ class TouchLockService : Service() {
         if (!isLocked) return
         removeLockOverlay()
         isLocked = false
+        KidLockAccessibilityService.lockedAppPackage = null
         if (vibrate) vibrateBrief(60L)
         syncFloatingTrigger()
         publishState()
@@ -116,6 +125,7 @@ class TouchLockService : Service() {
         removeLockOverlay()
         removeFloatingTrigger()
         isLocked = false
+        KidLockAccessibilityService.lockedAppPackage = null
         LockStateManager.update(serviceRunning = false, screenLocked = false)
         LockTileService.requestTileSync(this)
         stopForeground(STOP_FOREGROUND_REMOVE)
@@ -129,12 +139,16 @@ class TouchLockService : Service() {
         val overlay = LockOverlayView(
             context = this,
             holdDurationMs = holdDurationMs,
+            lockVolumeKeys = prefs.lockVolumeKeys,
             onUnlock = { unlockScreen(vibrate = true) }
         )
 
-        var windowFlags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-            WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+        // Intentionally focusable (NO FLAG_NOT_FOCUSABLE) so Sticky Immersive Mode hides the
+        // navigation bar & status bar, and Back key / Back edge gestures are intercepted!
+        @Suppress("DEPRECATION")
+        var windowFlags = WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+            WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
+            WindowManager.LayoutParams.FLAG_FULLSCREEN
 
         if (prefs.keepScreenOn) {
             windowFlags = windowFlags or WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
@@ -152,21 +166,41 @@ class TouchLockService : Service() {
                 layoutInDisplayCutoutMode =
                     WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
             }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                // Crucial on Android 11+: span full physical screen including status & nav bars!
+                fitInsetsTypes = 0
+            }
         }
 
-        windowManager.addView(overlay, params)
-        lockOverlayView = overlay
+        val accessibilityService = KidLockAccessibilityService.instance
+        if (accessibilityService != null && accessibilityService.attachLockOverlay(overlay, params)) {
+            lockOverlayView = overlay
+            lockOverlayAttachedViaAccessibility = true
+            return
+        }
+
+        if (Settings.canDrawOverlays(this)) {
+            params.type = WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+            windowManager.addView(overlay, params)
+            lockOverlayView = overlay
+            lockOverlayAttachedViaAccessibility = false
+        }
     }
 
     private fun removeLockOverlay() {
-        lockOverlayView?.let { view ->
+        val view = lockOverlayView ?: return
+        if (lockOverlayAttachedViaAccessibility) {
+            KidLockAccessibilityService.instance?.detachLockOverlay(view)
+                ?: runCatching { windowManager.removeViewImmediate(view) }
+        } else {
             runCatching { windowManager.removeViewImmediate(view) }
         }
         lockOverlayView = null
+        lockOverlayAttachedViaAccessibility = false
     }
 
     private fun syncFloatingTrigger() {
-        if (prefs.showFloatingButton && !isLocked) {
+        if (prefs.showFloatingButton && !isLocked && Settings.canDrawOverlays(this)) {
             showFloatingTrigger()
         } else {
             removeFloatingTrigger()

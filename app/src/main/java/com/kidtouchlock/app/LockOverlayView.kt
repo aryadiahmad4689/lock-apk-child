@@ -7,30 +7,42 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.RectF
+import android.media.AudioManager
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowInsets
+import android.view.WindowInsetsController
 import android.view.animation.LinearInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowInsetsCompat
 
 /**
- * Full-screen transparent overlay that intercepts and blocks all touch events.
- * Tapping anywhere briefly reveals a subtle unlock badge in the top-right corner.
- * Holding the badge continuously for [holdDurationMs] unlocks the screen.
+ * Full-screen immersive touch-blocking overlay.
+ *
+ * - Uses near-zero non-transparent alpha (#01000000) so OEMs never treat it as touch-passthrough.
+ * - Focusable + Sticky Immersive mode hides status bar and navigation bar (Home/Back/Recents).
+ * - Blocks all touch/swipe events, Back key, and Android 13+ predictive Back edge gestures.
+ * - Tapping anywhere briefly reveals a small unlock badge in the top-right corner;
+ *   holding it continuously for [holdDurationMs] unlocks the screen.
  */
 class LockOverlayView(
     context: Context,
     private val holdDurationMs: Long,
+    private val lockVolumeKeys: Boolean,
     private val onUnlock: () -> Unit
 ) : FrameLayout(context) {
 
@@ -42,6 +54,7 @@ class LockOverlayView(
     private var holdAnimator: ValueAnimator? = null
     private var isHolding = false
     private var isUnlocked = false
+    private var backCallback: Any? = null
 
     private val hideBadgeRunnable = Runnable {
         if (!isHolding) {
@@ -52,10 +65,17 @@ class LockOverlayView(
         }
     }
 
+    private val rehideSystemBarsRunnable = Runnable {
+        applyImmersiveMode()
+    }
+
     init {
         isClickable = true
-        isFocusable = false
-        setBackgroundColor(Color.TRANSPARENT)
+        isFocusable = true
+        isFocusableInTouchMode = true
+        // Almost completely invisible (1/255 alpha) so video looks untouched,
+        // while guaranteeing every Android OEM delivers touches to this view.
+        setBackgroundColor(Color.argb(1, 0, 0, 0))
 
         badgeContainer = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -91,8 +111,52 @@ class LockOverlayView(
         }
         addView(badgeContainer, badgeParams)
 
-        setupTouchHandlers()
+        setupRingTouchHandler()
         scheduleHideBadge(3000L)
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        requestFocus()
+        applyImmersiveMode()
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val callback = OnBackInvokedCallback {
+                // Swallow Back edge gesture completely
+                revealBadgeTemporarily()
+                applyImmersiveMode()
+            }
+            backCallback = callback
+            findOnBackInvokedDispatcher()?.registerOnBackInvokedCallback(
+                OnBackInvokedDispatcher.PRIORITY_OVERLAY,
+                callback
+            )
+        }
+    }
+
+    override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
+        super.onWindowFocusChanged(hasWindowFocus)
+        if (hasWindowFocus) {
+            applyImmersiveMode()
+        }
+    }
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        super.onLayout(changed, left, top, right, bottom)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val w = right - left
+            val h = bottom - top
+            if (w > 0 && h > 0) {
+                val edgeWidth = dp(48)
+                val exclHeight = minOf(dp(200), h)
+                val centerTop = (h - exclHeight) / 2
+                // Suppress Android Back edge gestures on left & right edges
+                systemGestureExclusionRects = listOf(
+                    Rect(0, centerTop, edgeWidth, centerTop + exclHeight),
+                    Rect(w - edgeWidth, centerTop, w, centerTop + exclHeight)
+                )
+            }
+        }
     }
 
     override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets {
@@ -104,18 +168,108 @@ class LockOverlayView(
         params.topMargin = maxOf(dp(24), safeInsets.top + dp(12))
         params.marginEnd = maxOf(dp(16), safeInsets.right + dp(12))
         badgeContainer.layoutParams = params
+
+        // If transient system bars appear after an edge swipe, re-hide them right away
+        mainHandler.removeCallbacks(rehideSystemBarsRunnable)
+        mainHandler.postDelayed(rehideSystemBarsRunnable, 800L)
+
         return super.onApplyWindowInsets(insets)
     }
 
-    private fun setupTouchHandlers() {
-        // Consume every touch across the entire screen so YouTube receives nothing
-        setOnTouchListener { _, event ->
-            if (event.actionMasked == MotionEvent.ACTION_DOWN) {
-                revealBadgeTemporarily()
-            }
-            true
+    override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
+        // Allow touches aimed directly at the unlock ring button; block everything else
+        val loc = IntArray(2)
+        ringButton.getLocationOnScreen(loc)
+        val x = ev.rawX
+        val y = ev.rawY
+        val insideRing = x >= loc[0] && x <= loc[0] + ringButton.width &&
+            y >= loc[1] && y <= loc[1] + ringButton.height
+        if (insideRing) {
+            return false
         }
+        return true
+    }
 
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            revealBadgeTemporarily()
+            applyImmersiveMode()
+        }
+        // Always consume ALL touch & swipe events so underlying YouTube receives nothing
+        return true
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        return when (event.keyCode) {
+            KeyEvent.KEYCODE_BACK,
+            KeyEvent.KEYCODE_APP_SWITCH,
+            KeyEvent.KEYCODE_MENU,
+            KeyEvent.KEYCODE_SEARCH,
+            KeyEvent.KEYCODE_ASSIST,
+            KeyEvent.KEYCODE_VOICE_ASSIST -> {
+                if (event.action == KeyEvent.ACTION_DOWN) {
+                    revealBadgeTemporarily()
+                    applyImmersiveMode()
+                }
+                true
+            }
+            KeyEvent.KEYCODE_VOLUME_UP -> {
+                if (lockVolumeKeys) {
+                    true
+                } else {
+                    if (event.action == KeyEvent.ACTION_DOWN) {
+                        adjustMediaVolume(AudioManager.ADJUST_RAISE)
+                    }
+                    true
+                }
+            }
+            KeyEvent.KEYCODE_VOLUME_DOWN -> {
+                if (lockVolumeKeys) {
+                    true
+                } else {
+                    if (event.action == KeyEvent.ACTION_DOWN) {
+                        adjustMediaVolume(AudioManager.ADJUST_LOWER)
+                    }
+                    true
+                }
+            }
+            KeyEvent.KEYCODE_VOLUME_MUTE -> lockVolumeKeys
+            else -> super.dispatchKeyEvent(event)
+        }
+    }
+
+    fun applyImmersiveMode() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            windowInsetsController?.let { controller ->
+                controller.hide(
+                    WindowInsets.Type.statusBars() or WindowInsets.Type.navigationBars()
+                )
+                controller.systemBarsBehavior =
+                    WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            }
+        } else {
+            @Suppress("DEPRECATION")
+            systemUiVisibility = (
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                    or View.SYSTEM_UI_FLAG_FULLSCREEN
+                    or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                    or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                    or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                    or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                )
+        }
+    }
+
+    private fun adjustMediaVolume(direction: Int) {
+        val audio = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
+        audio.adjustStreamVolume(
+            AudioManager.STREAM_MUSIC,
+            direction,
+            AudioManager.FLAG_SHOW_UI
+        )
+    }
+
+    private fun setupRingTouchHandler() {
         ringButton.setOnTouchListener { view, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
@@ -131,7 +285,6 @@ class LockOverlayView(
                 MotionEvent.ACTION_UP,
                 MotionEvent.ACTION_CANCEL,
                 MotionEvent.ACTION_POINTER_DOWN -> {
-                    // Multi-touch (e.g., child slapping with whole hand) cancels hold
                     cancelHold()
                     true
                 }
@@ -203,6 +356,12 @@ class LockOverlayView(
     }
 
     override fun onDetachedFromWindow() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            (backCallback as? OnBackInvokedCallback)?.let { cb ->
+                findOnBackInvokedDispatcher()?.unregisterOnBackInvokedCallback(cb)
+            }
+            backCallback = null
+        }
         super.onDetachedFromWindow()
         mainHandler.removeCallbacksAndMessages(null)
         holdAnimator?.cancel()

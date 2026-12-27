@@ -22,7 +22,9 @@ class LockTileService : TileService() {
 
     override fun onClick() {
         super.onClick()
-        if (!Settings.canDrawOverlays(this)) {
+        val hasPermission = Settings.canDrawOverlays(this) ||
+            KidLockAccessibilityService.instance != null
+        if (!hasPermission) {
             openMainActivity()
             return
         }
