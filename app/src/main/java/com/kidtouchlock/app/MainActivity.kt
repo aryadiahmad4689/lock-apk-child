@@ -30,17 +30,13 @@ class MainActivity : AppCompatActivity(), LockStateManager.Listener {
 
     private lateinit var tvOverlayStatus: TextView
     private lateinit var btnGrantOverlay: MaterialButton
-    private lateinit var tvAccessibilityStatus: TextView
-    private lateinit var btnGrantAccessibility: MaterialButton
-    private lateinit var tvRestrictedHint: TextView
-    private lateinit var btnAppInfo: MaterialButton
     private lateinit var rowNotifPermission: View
     private lateinit var tvNotifStatus: TextView
     private lateinit var btnGrantNotif: MaterialButton
+    private lateinit var btnOpenPinningSettings: MaterialButton
 
     private lateinit var switchFloating: MaterialSwitch
     private lateinit var switchKeepScreenOn: MaterialSwitch
-    private lateinit var switchBlockShade: MaterialSwitch
     private lateinit var switchLockVolume: MaterialSwitch
     private lateinit var switchNotifUnlock: MaterialSwitch
     private lateinit var chipGroupDuration: ChipGroup
@@ -111,17 +107,13 @@ class MainActivity : AppCompatActivity(), LockStateManager.Listener {
 
         tvOverlayStatus = findViewById(R.id.tvOverlayStatus)
         btnGrantOverlay = findViewById(R.id.btnGrantOverlay)
-        tvAccessibilityStatus = findViewById(R.id.tvAccessibilityStatus)
-        btnGrantAccessibility = findViewById(R.id.btnGrantAccessibility)
-        tvRestrictedHint = findViewById(R.id.tvRestrictedHint)
-        btnAppInfo = findViewById(R.id.btnAppInfo)
         rowNotifPermission = findViewById(R.id.rowNotifPermission)
         tvNotifStatus = findViewById(R.id.tvNotifStatus)
         btnGrantNotif = findViewById(R.id.btnGrantNotif)
+        btnOpenPinningSettings = findViewById(R.id.btnOpenPinningSettings)
 
         switchFloating = findViewById(R.id.switchFloating)
         switchKeepScreenOn = findViewById(R.id.switchKeepScreenOn)
-        switchBlockShade = findViewById(R.id.switchBlockShade)
         switchLockVolume = findViewById(R.id.switchLockVolume)
         switchNotifUnlock = findViewById(R.id.switchNotifUnlock)
         chipGroupDuration = findViewById(R.id.chipGroupDuration)
@@ -130,7 +122,6 @@ class MainActivity : AppCompatActivity(), LockStateManager.Listener {
     private fun loadSettingsIntoUi() {
         switchFloating.isChecked = prefs.showFloatingButton
         switchKeepScreenOn.isChecked = prefs.keepScreenOn
-        switchBlockShade.isChecked = prefs.blockNotificationShade
         switchLockVolume.isChecked = prefs.lockVolumeKeys
         switchNotifUnlock.isChecked = prefs.allowNotificationUnlock
 
@@ -144,8 +135,7 @@ class MainActivity : AppCompatActivity(), LockStateManager.Listener {
 
     private fun bindActions() {
         btnGrantOverlay.setOnClickListener { openOverlayPermissionSettings() }
-        btnGrantAccessibility.setOnClickListener { openAccessibilitySettings() }
-        btnAppInfo.setOnClickListener { openAppDetailsSettings() }
+        btnOpenPinningSettings.setOnClickListener { openSecuritySettings() }
 
         btnGrantNotif.setOnClickListener {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -186,11 +176,6 @@ class MainActivity : AppCompatActivity(), LockStateManager.Listener {
             notifySettingsChanged()
         }
 
-        switchBlockShade.setOnCheckedChangeListener { _, isChecked ->
-            prefs.blockNotificationShade = isChecked
-            notifySettingsChanged()
-        }
-
         switchLockVolume.setOnCheckedChangeListener { _, isChecked ->
             prefs.lockVolumeKeys = isChecked
             notifySettingsChanged()
@@ -226,22 +211,6 @@ class MainActivity : AppCompatActivity(), LockStateManager.Listener {
             )
         )
         btnGrantOverlay.isEnabled = !hasOverlay
-
-        val hasAccessibility = KidLockAccessibilityService.isEnabledInSettings(this)
-        tvAccessibilityStatus.text = getString(
-            if (hasAccessibility) R.string.perm_granted else R.string.perm_missing
-        )
-        tvAccessibilityStatus.setTextColor(
-            ContextCompat.getColor(
-                this,
-                if (hasAccessibility) R.color.status_ok else R.color.status_warn
-            )
-        )
-        btnGrantAccessibility.isEnabled = !hasAccessibility
-
-        val showRestrictedHelp = !hasAccessibility && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-        tvRestrictedHint.visibility = if (showRestrictedHelp) View.VISIBLE else View.GONE
-        btnAppInfo.visibility = if (showRestrictedHelp) View.VISIBLE else View.GONE
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             rowNotifPermission.visibility = View.VISIBLE
@@ -279,16 +248,12 @@ class MainActivity : AppCompatActivity(), LockStateManager.Listener {
         startActivity(intent)
     }
 
-    private fun openAccessibilitySettings() {
-        startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-    }
-
-    private fun openAppDetailsSettings() {
-        val intent = Intent(
-            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-            Uri.parse("package:$packageName")
-        )
-        startActivity(intent)
+    private fun openSecuritySettings() {
+        runCatching {
+            startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS))
+        }.onFailure {
+            startActivity(Intent(Settings.ACTION_SETTINGS))
+        }
     }
 
     private fun sendServiceAction(action: String) {
@@ -306,8 +271,6 @@ class MainActivity : AppCompatActivity(), LockStateManager.Listener {
 
     private fun launchTargetApp(targetPackage: String, displayName: String) {
         if (!ensureOverlayPermission()) return
-        prefs.lastLaunchedPackage = targetPackage
-        KidLockAccessibilityService.lastUserAppPackage = targetPackage
         sendServiceAction(TouchLockService.ACTION_START_STANDBY)
 
         val launchIntent = packageManager.getLaunchIntentForPackage(targetPackage)

@@ -9,16 +9,16 @@
 
     <string name="section_permissions">1. Izin yang Diperlukan</string>
     <string name="perm_overlay_title">Tampilkan di atas aplikasi lain</string>
-    <string name="perm_overlay_desc">Wajib untuk tombol gembok mengambang dan pengunci sentuhan.</string>
-    <string name="perm_accessibility_title">Aksesibilitas (Anti-Home &amp; Anti-Swipe)</string>
-    <string name="perm_accessibility_desc">Sangat disarankan! Otomatis menutup tarik notifikasi, memblokir Back/Recents, dan mengembalikan ke YouTube jika anak menekan Home.</string>
-    <string name="perm_accessibility_restricted_hint">Android 13+: Jika menu Aksesibilitas berwarna abu-abu/dibatasi, tekan \"Info Aplikasi\" di bawah → ketuk titik tiga (⋮) di pojok kanan atas → pilih \"Izinkan setelan terbatas\".</string>
+    <string name="perm_overlay_desc">Wajib agar sentuhan, swipe, dan tombol Back di YouTube bisa dikunci.</string>
     <string name="perm_notif_title">Izin Notifikasi</string>
     <string name="perm_notif_desc">Untuk tombol cepat Kunci Layar di panel notifikasi.</string>
     <string name="perm_granted">Sudah Aktif</string>
     <string name="perm_missing">Belum Aktif</string>
     <string name="btn_grant">Izinkan</string>
-    <string name="btn_app_info">Info Aplikasi (Android 13+)</string>
+
+    <string name="section_pinning">2. Kunci Tombol Home (Bawaan Android)</string>
+    <string name="pinning_desc">Agar anak tidak bisa menekan tombol Home atau menarik notifikasi sama sekali, aktifkan fitur bawaan Android \"Sematkan Aplikasi / App Pinning\":\n• Buka Pengaturan Keamanan → nyalakan \"Sematkan Aplikasi\" (App Pinning).\n• Saat YouTube terbuka, buka Recent Apps → ketuk ikon YouTube di atas → pilih \"Sematkan / Pin\".\n• Setelah itu baru ketuk ikon gembok KidTouchLock. Dijamin 100% tidak bisa keluar!</string>
+    <string name="btn_open_pinning_settings">Buka Pengaturan Keamanan</string>
 
     <string name="btn_open_youtube">Buka YouTube</string>
     <string name="btn_open_youtube_kids">YouTube Kids</string>
@@ -26,13 +26,11 @@
     <string name="btn_stop_service">Matikan Layanan Kunci</string>
     <string name="btn_unlock_now">Buka Kunci Sekarang</string>
 
-    <string name="section_settings">2. Pengaturan</string>
+    <string name="section_settings">3. Pengaturan</string>
     <string name="setting_floating_title">Tombol Kunci Mengambang</string>
     <string name="setting_floating_desc">Tampilkan ikon gembok kecil yang bisa digeser di atas YouTube.</string>
     <string name="setting_keep_screen_title">Layar Tetap Menyala</string>
     <string name="setting_keep_screen_desc">Cegah layar mati otomatis saat mode kunci aktif.</string>
-    <string name="setting_block_shade_title">Blokir Tarik Notifikasi</string>
-    <string name="setting_block_shade_desc">Otomatis menutup panel notifikasi jika ditarik anak (butuh izin Aksesibilitas).</string>
     <string name="setting_lock_volume_title">Kunci Tombol Volume</string>
     <string name="setting_lock_volume_desc">Cegah anak membesarkan atau mengecilkan suara video.</string>
     <string name="setting_notif_unlock_title">Izinkan Buka Lewat Notifikasi</string>
@@ -43,10 +41,7 @@
     <string name="duration_5s">5 detik</string>
 
     <string name="section_guide">Cara Pakai</string>
-    <string name="guide_body">1. Aktifkan izin Overlay DAN Aksesibilitas (Anti-Home &amp; Anti-Swipe).\n2. Tekan \"Buka YouTube\" atau \"YouTube Kids\".\n3. Putar video untuk anak, lalu ketuk ikon gembok mengambang di layar.\n4. Layar masuk mode penuh: tombol Back/Home/Notifikasi disembunyikan dan semua sentuhan/swipe diblokir. Jika anak tetap berhasil menekan Home, aplikasi otomatis kembali ke YouTube.\n5. Untuk membuka kunci: sentuh layar agar ikon gembok di pojok kanan atas muncul, lalu TAHAN terus selama durasi yang dipilih.</string>
-
-    <string name="accessibility_service_label">KidTouchLock (Anti-Home &amp; Swipe)</string>
-    <string name="accessibility_service_desc">Mengunci sentuhan layar penuh, menutup panel notifikasi yang ditarik anak, dan menjaga YouTube / YouTube Kids tetap di depan saat mode kunci aktif.</string>
+    <string name="guide_body">1. Aktifkan izin \"Tampilkan di atas aplikasi lain\".\n2. Tekan \"Buka YouTube\" atau \"YouTube Kids\".\n3. (Opsional anti-Home total) Sematkan / Pin aplikasi YouTube lewat Recent Apps.\n4. Putar video untuk anak, lalu ketuk ikon gembok mengambang di layar.\n5. Untuk membuka kunci: sentuh layar agar ikon gembok di pojok kanan atas muncul, lalu TAHAN terus selama durasi yang dipilih.</string>
 
     <string name="hold_to_unlock_short">Tahan %1$dd</string>
     <string name="action_lock_screen">Kunci Layar</string>
